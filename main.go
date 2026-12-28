@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,26 +13,43 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+var (
+	// version is set at release time with -ldflags "-X main.version=v1.2.3".
+	version = "dev"
+	// exit, stdio and serviceFor are variables so tests can replace them.
+	exit                     = os.Exit
+	stdio      mcp.Transport = &mcp.StdioTransport{}
+	serviceFor               = NewService
+)
+
 func main() {
-	log.SetOutput(os.Stderr)
-	ttl := 10 * time.Minute
-	if v := os.Getenv("AYVENS_CACHE_TTL"); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			ttl = d
-		}
-	}
-	svc := NewService(ttl)
-	server := newServer(svc)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := server.Run(ctx, &mcp.StdioTransport{}); err != nil && ctx.Err() == nil {
+	if err := run(context.Background(), os.Getenv, stdio); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		exit(1)
 	}
 }
 
+// run serves MCP on transport t until the client disconnects or the process
+// is interrupted. AYVENS_CACHE_TTL (e.g. "5m") overrides the 10-minute cache.
+func run(ctx context.Context, getenv func(string) string, t mcp.Transport) error {
+	ttl := 10 * time.Minute
+	if v := getenv("AYVENS_CACHE_TTL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("AYVENS_CACHE_TTL: %w", err)
+		}
+		ttl = d
+	}
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := newServer(serviceFor(ttl)).Run(ctx, t); err != nil && ctx.Err() == nil {
+		return err
+	}
+	return nil
+}
+
 func newServer(svc *Service) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "ayvens", Version: "0.1.0"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "ayvens", Version: version}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "search_cars",

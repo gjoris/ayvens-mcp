@@ -22,7 +22,8 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - run: go vet ./...
-      - run: go test ./...
+      - name: tests (unit + BDD) with 100% coverage gate
+        run: ./scripts/coverage.sh
 
   live:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

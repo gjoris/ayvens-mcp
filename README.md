@@ -42,8 +42,16 @@ claude mcp add --scope user ayvens -- ~/go/bin/ayvens-mcp
 ## Test
 
 ```bash
-go test ./...
+go test ./...            # unit tests and BDD scenarios
+./scripts/coverage.sh    # same, with -race and the 100% coverage gate CI uses
 ```
+
+- **BDD:** the Gherkin scenarios in [`features/`](features) describe the behaviour of
+  both tools. [godog](https://github.com/cucumber/godog) runs them in `go test` against
+  the real server (`run` and `newServer`) over an in-memory MCP transport, with a fake
+  Ayvens site (`httptest`) that serves the fixtures.
+- **Unit tests** cover the parsers and the edge cases.
+- **Coverage:** every line and function is covered. CI fails below 100%.
 
 The fixtures in `testdata/` are real pages saved on 2026-12-28.
 

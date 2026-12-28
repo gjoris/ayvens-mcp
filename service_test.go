@@ -15,13 +15,20 @@ const facetHTML = `<div class="card-body content value" id="refinement-location"
 </ul></div>`
 
 // fakeAyvens serves the fixtures like the real site: the full grid, the grid
-// per location (tiles 0-1 in Aartselaar, tile 3 in Luik, tile 2 nowhere), the
+// per location, the
 // location facet on Search-Show, and detail pages.
+// Locations: Opel and Tesla in Aartselaar, Škoda in Luik, BMW nowhere.
 type fakeAyvens struct {
-	t        *testing.T
-	tiles    []string
-	facet    string
-	requests []string
+	t            *testing.T
+	tiles        []string
+	facet        string
+	requests     []string
+	gridStatus   int                 // non-zero: grid requests answer with this HTTP status
+	locStatus    int                 // non-zero: grid requests per location answer with this HTTP status
+	detailEdit   func(string) string // optional rewrite of detail pages
+	detailStatus int                 // non-zero: detail requests answer with this HTTP status
+	transform    func(string) string // optional rewrite of grid pages (simulates a site change)
+	srv          *httptest.Server
 }
 
 func newFakeAyvens(t *testing.T) (*fakeAyvens, *Service) {
@@ -31,11 +38,16 @@ func newFakeAyvens(t *testing.T) (*fakeAyvens, *Service) {
 	for _, p := range parts[1:] {
 		f.tiles = append(f.tiles, `<div class="product product-pid" data-pid="`+p)
 	}
-	srv := httptest.NewServer(f)
-	t.Cleanup(srv.Close)
-	svc := NewService(time.Minute)
-	svc.base = srv.URL
-	return f, svc
+	f.srv = httptest.NewServer(f)
+	t.Cleanup(f.srv.Close)
+	return f, f.service(time.Minute)
+}
+
+// service returns a Service that talks to the fake site.
+func (f *fakeAyvens) service(ttl time.Duration) *Service {
+	svc := NewService(ttl)
+	svc.base = f.srv.URL
+	return svc
 }
 
 func (f *fakeAyvens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +57,14 @@ func (f *fakeAyvens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(r.URL.Path, "/Search-Show"):
 		_, _ = w.Write([]byte("<html>" + f.facet + "</html>"))
 	case strings.HasSuffix(r.URL.Path, "/Search-UpdateGrid"):
+		if f.gridStatus != 0 {
+			w.WriteHeader(f.gridStatus)
+			return
+		}
+		if f.locStatus != 0 && q.Get("prefn1") == "location" {
+			w.WriteHeader(f.locStatus)
+			return
+		}
 		if q.Get("start") != "0" {
 			_, _ = w.Write([]byte("<html></html>"))
 			return
@@ -54,14 +74,28 @@ func (f *fakeAyvens) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		case q.Get("prefn1") == "":
 			sel = f.tiles
 		case q.Get("prefn1") == "location" && q.Get("prefv1") == "Aartselaar":
-			sel = f.tiles[:2]
+			sel = []string{f.tiles[0], f.tiles[3]}
 		case q.Get("prefn1") == "location" && q.Get("prefv1") == "Luik":
-			sel = f.tiles[3:4]
+			sel = f.tiles[1:2]
 		}
-		_, _ = w.Write([]byte(strings.Join(sel, "\n")))
+		page := strings.Join(sel, "\n")
+		if f.transform != nil {
+			page = f.transform(page)
+		}
+		_, _ = w.Write([]byte(page))
+	case strings.HasPrefix(r.URL.Path, "/nl-be/") && f.detailStatus != 0:
+		w.WriteHeader(f.detailStatus)
+	case strings.HasPrefix(r.URL.Path, "/nl-be/tesla-model-y/"):
+		page := readFixture(f.t, "detail_ucl.html")
+		if f.detailEdit != nil {
+			page = f.detailEdit(page)
+		}
+		_, _ = w.Write([]byte(page))
+	case strings.HasPrefix(r.URL.Path, "/nl-be/empty/"):
+		_, _ = w.Write([]byte("<html><body>Deze pagina bestaat niet meer</body></html>"))
 	case strings.HasPrefix(r.URL.Path, "/nl-be/kia-ev3/"):
 		_, _ = w.Write([]byte(readFixture(f.t, "detail_ev3.html")))
-	case strings.HasPrefix(r.URL.Path, "/nl-be/"):
+	case strings.HasPrefix(r.URL.Path, "/nl-be/mercedes-benz-eqa/"):
 		_, _ = w.Write([]byte(readFixture(f.t, "detail_eqa.html")))
 	default:
 		http.NotFound(w, r)
@@ -80,7 +114,8 @@ func TestSearchFillsShowroomFromGrid(t *testing.T) {
 	}
 	want := map[string]string{
 		"94d160e5-be-opel-astrasportstourer": "Aartselaar",
-		"390240-tesla-modely":                "Luik",
+		"392768-skoda-enyaq":                 "Luik",
+		"390240-tesla-modely":                "Aartselaar",
 	}
 	for id, sr := range want {
 		if got[id] != sr {
@@ -98,8 +133,8 @@ func TestSearchFiltersOnShowroom(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Total != 1 || res.Cars[0].ID != "390240-tesla-modely" {
-		t.Errorf("want only the Tesla in Luik, got %d cars", res.Total)
+	if res.Total != 1 || res.Cars[0].ID != "392768-skoda-enyaq" {
+		t.Errorf("want only the Škoda in Luik, got %d cars", res.Total)
 	}
 }
 
