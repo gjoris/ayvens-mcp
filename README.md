@@ -9,7 +9,7 @@ which AutoScout24 does not show.
 
 | Tool | What it does |
 |------|--------------|
-| `search_cars` | Filters the full inventory. Filters: `merk`, `model`, `zoekterm`, `brandstof` (Dutch, e.g. `Elektrisch`), `prijs_min`/`prijs_max`, `bouwjaar_min`, `inschrijving_vanaf`/`inschrijving_tot` (YYYY-MM), `km_max`, `alleen_vrij`, `sorteer` (price/mileage/year), `limit`, `met_showroom`. Returns id, url, title, version, price, km, first registration, fuel, status, `reserved`/`available`, and the showroom when it is known. |
+| `search_cars` | Filters the full inventory. Filters: `merk`, `model`, `zoekterm`, `brandstof` (Dutch, e.g. `Elektrisch`), `prijs_min`/`prijs_max`, `bouwjaar_min`, `inschrijving_vanaf`/`inschrijving_tot` (YYYY-MM), `km_max`, `alleen_vrij`, `sorteer` (price/mileage/year), `limit`, `showroom` (Aartselaar, Luik). Returns id, url, title, version, price, km, first registration, fuel, status, `reserved`/`available`/`reserved_for_lease`, and the showroom. |
 | `get_car` | Detail page by id (`390138` or `390138-mercedes-benz-eqa`) or URL: status, price, showroom ("Te zien in"), all specs, full equipment list, `heat_pump`/`tow_hitch`/`camera_360` flags, SoH, WLTP range, battery, warranty, what the price includes, and maintenance history. |
 
 Status `Gereserveerd voor Re-lease` (`reserved_for_lease: true`) is Ayvens' internal
@@ -24,6 +24,9 @@ itself shows it as plain "Gereserveerd".
   parsed from its HTML and from the `data-tracking-productclick` JSON, which holds
   brand, fuel, km, date and status. English values for fuel, gearbox, body
   and color are translated to the Dutch terms of the detail pages.
+- Showroom: the location facet on `Search-Show` gives the locations (fallback:
+  Aartselaar, Luik), and the grid filtered with `prefn1=location&prefv1=<location>` says
+  which cars are where.
 - Cache: inventory and detail pages are kept in memory for 10 minutes
   (`AYVENS_CACHE_TTL`, e.g. `5m`).
 - Pages are untrusted data. They are only matched with regexes and never executed.
@@ -55,8 +58,9 @@ smoke test every Monday (or by hand via "Run workflow").
 
 ## Limitations
 
-- The showroom is only on the detail page. `search_cars` fills it in for cars whose
-  detail page is already cached, or for the first 25 results with `met_showroom=true`.
+- The showroom comes from the site's "Te zien in" filter: one extra grid request per
+  location on each refresh. A few cars are in no location; their showroom stays empty,
+  and their detail page shows none either.
 - Equipment flags are derived from text. `null` means "not mentioned", not "absent".
 - The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
   `feature-section`) and on the tracking JSON. When Ayvens changes its templates, the

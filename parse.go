@@ -89,6 +89,7 @@ var dutchTerms = map[string]string{
 	"Black": "Zwart", "Gray": "Grijs", "Grey": "Grijs", "Silver": "Zilver", "Blue": "Blauw", "White": "Wit",
 	"Green": "Groen", "Red": "Rood", "Gold": "Goud", "Brown": "Bruin", "Yellow": "Geel", "Orange": "Oranje",
 	"Purple": "Paars", "Other": "Andere",
+	"Liège": "Luik", // showroom: the facet says Luik, some detail pages say Liège
 }
 
 // toDutch translates a known English value; unknown values pass through unchanged.
@@ -387,7 +388,7 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 	d.Gearbox = d.Specs["Versnellingsbak"]
 	d.Body = d.Specs["Categorie"]
 	d.Color = toDutch(d.Specs["Kleur"])
-	d.Showroom = d.Specs["Te zien in"]
+	d.Showroom = toDutch(d.Specs["Te zien in"])
 	d.Plate = d.Specs["Nummerplaat"]
 	d.BatteryKWh = d.Specs["Batterijcapaciteit"]
 	d.RangeWLTPKM = d.Specs["Theoretisch rijbereik"]
