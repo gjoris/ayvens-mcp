@@ -54,9 +54,6 @@ go install github.com/gjoris/ayvens-mcp@latest
 claude mcp add --scope user ayvens -- ~/go/bin/ayvens-mcp
 ```
 
-The repository is private, so `go install` needs `GOPRIVATE=github.com/gjoris/*` and Git
-access to it.
-
 `AYVENS_CACHE_TTL` (e.g. `5m`) overrides the 10-minute cache. An invalid value stops the
 server with an error.
 
