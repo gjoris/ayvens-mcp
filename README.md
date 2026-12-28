@@ -10,7 +10,7 @@ which AutoScout24 does not show.
 | Tool | What it does |
 |------|--------------|
 | `search_cars` | Filters the full inventory. Filters: `merk`, `model`, `zoekterm`, `brandstof` (Dutch, e.g. `Elektrisch`), `prijs_min`/`prijs_max`, `bouwjaar_min`, `inschrijving_vanaf`/`inschrijving_tot` (YYYY-MM), `km_max`, `alleen_vrij`, `sorteer` (price/mileage/year), `limit`, `showroom` (Aartselaar, Luik). Returns id, url, title, version, price, km, first registration, fuel, status, `reserved`/`available`/`reserved_for_lease`, and the showroom. |
-| `get_car` | Detail page by id (`390138` or `390138-mercedes-benz-eqa`) or URL: status, price, showroom ("Te zien in"), all specs, full equipment list, `heat_pump`/`tow_hitch`/`camera_360` flags, SoH, WLTP range, battery, warranty, what the price includes, and maintenance history. |
+| `get_car` | Detail page by id (`390138` or `390138-mercedes-benz-eqa`) or URL: status, price, showroom ("Te zien in"), all specs, full equipment list, `heat_pump`/`tow_hitch`/`tow_hitch_prepared`/`camera_360` flags, SoH, WLTP range, battery, warranty, what the price includes, and maintenance history. |
 
 Status `Gereserveerd voor Re-lease` (`reserved_for_lease: true`) is Ayvens' internal
 status "Reserved for UCL": UCL is Used Car Lease, sold in Belgium as Re-lease for
@@ -61,7 +61,10 @@ smoke test every Monday (or by hand via "Run workflow").
 - The showroom comes from the site's "Te zien in" filter: one extra grid request per
   location on each refresh. A few cars are in no location; their showroom stays empty,
   and their detail page shows none either.
-- Equipment flags are derived from text. `null` means "not mentioned", not "absent".
+- Equipment flags are derived from the title and the equipment list. `null` means "not
+  mentioned", not "absent". Wording seen across the full stock (2026-12-28): `Warmtepomp`
+  and `Heat-Pump`, `Trekhaak`, `Vooruitrusting trekhaak` (only prepared, so
+  `tow_hitch_prepared`, not `tow_hitch`), and `360° camera` and `360°CAM`.
 - The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
   `feature-section`) and on the tracking JSON. When Ayvens changes its templates, the
   tools return an error ("page structure changed") instead of empty or partial results:

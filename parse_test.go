@@ -241,3 +241,52 @@ func TestParseDetailWithoutSpecs(t *testing.T) {
 		t.Errorf("want ErrStructure for a detail page without specs, got %v", err)
 	}
 }
+
+func TestEquipmentFlagsOnRealPages(t *testing.T) {
+	type flags struct{ heat, tow, towPrepared, cam360 string }
+	show := func(b *bool) string {
+		if b == nil {
+			return "null"
+		}
+		if *b {
+			return "true"
+		}
+		return "false"
+	}
+	cases := map[string]flags{
+		// "Vooruitrusting trekhaak" is only the preparation for a tow hitch, not a tow hitch
+		"detail_polestar2.html": {heat: "null", tow: "null", towPrepared: "true", cam360: "true"},
+		"detail_ev6.html":       {heat: "null", tow: "null", towPrepared: "null", cam360: "true"},
+		"detail_ev3.html":       {heat: "true", tow: "true", towPrepared: "true", cam360: "null"},
+		"detail_eqa.html":       {heat: "null", tow: "null", towPrepared: "null", cam360: "null"},
+	}
+	for file, want := range cases {
+		d, err := ParseDetail(readFixture(t, file), "u")
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
+		got := flags{show(d.HeatPump), show(d.TowHitch), show(d.TowHitchPrepared), show(d.Camera360)}
+		if got != want {
+			t.Errorf("%s: flags %+v, want %+v", file, got, want)
+		}
+	}
+}
+
+func TestTowHitchFlags(t *testing.T) {
+	cases := []struct {
+		hay           string
+		tow, prepared bool
+	}{
+		{"trekhaak", true, false},
+		{"vooruitrusting trekhaak", false, true},
+		{"81 kwh business trekhaak | vooruitrusting trekhaak", true, true},
+		{"voorbereiding voor trekhaak", false, true},
+		{"aanhangwagenstabilisatie", false, false},
+		{"elektrisch uitklapbare trekhaak", true, false},
+	}
+	for _, c := range cases {
+		if tow, prep := towHitchFlags(c.hay); tow != c.tow || prep != c.prepared {
+			t.Errorf("towHitchFlags(%q) = %v,%v want %v,%v", c.hay, tow, prep, c.tow, c.prepared)
+		}
+	}
+}

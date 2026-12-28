@@ -271,20 +271,21 @@ func (c *Car) applyStatusFlags() {
 // CarDetail is the parsed detail page of one vehicle.
 type CarDetail struct {
 	Car
-	Specs           map[string]string `json:"specs"`
-	Features        []string          `json:"features"`
-	HeatPump        *bool             `json:"heat_pump"`                   // nil = not mentioned
-	TowHitch        *bool             `json:"tow_hitch"`                   // nil = not mentioned
-	Camera360       *bool             `json:"camera_360"`                  // nil = not mentioned
-	SoHPercent      *float64          `json:"soh_percent"`                 // battery state of health, if published
-	BatteryKWh      string            `json:"battery_kwh,omitempty"`       // from the specs; usually net (usable) capacity
-	BatteryKWhTitle string            `json:"battery_kwh_title,omitempty"` // from the title; usually gross capacity
-	RangeWLTPKM     string            `json:"range_wltp_km,omitempty"`
-	Warranty        string            `json:"warranty,omitempty"`
-	PriceIncludes   []string          `json:"price_includes,omitempty"`
-	Maintenance     []string          `json:"maintenance_history,omitempty"`
-	Plate           string            `json:"license_plate,omitempty"`
-	DataWarnings    []string          `json:"data_warnings,omitempty"` // inconsistencies in Ayvens' own data
+	Specs            map[string]string `json:"specs"`
+	Features         []string          `json:"features"`
+	HeatPump         *bool             `json:"heat_pump"`                   // nil = not mentioned
+	TowHitch         *bool             `json:"tow_hitch"`                   // nil = not mentioned
+	TowHitchPrepared *bool             `json:"tow_hitch_prepared"`          // "Vooruitrusting trekhaak": wiring only, no hitch
+	Camera360        *bool             `json:"camera_360"`                  // nil = not mentioned
+	SoHPercent       *float64          `json:"soh_percent"`                 // battery state of health, if published
+	BatteryKWh       string            `json:"battery_kwh,omitempty"`       // from the specs; usually net (usable) capacity
+	BatteryKWhTitle  string            `json:"battery_kwh_title,omitempty"` // from the title; usually gross capacity
+	RangeWLTPKM      string            `json:"range_wltp_km,omitempty"`
+	Warranty         string            `json:"warranty,omitempty"`
+	PriceIncludes    []string          `json:"price_includes,omitempty"`
+	Maintenance      []string          `json:"maintenance_history,omitempty"`
+	Plate            string            `json:"license_plate,omitempty"`
+	DataWarnings     []string          `json:"data_warnings,omitempty"` // inconsistencies in Ayvens' own data
 }
 
 var (
@@ -293,6 +294,8 @@ var (
 	reH1          = regexp.MustCompile(`(?s)<h1 class="product-name">(.*?)</h1>`)
 	reDetailPID   = regexp.MustCompile(`class="container product-pid product-detail[^"]*" data-pid="([^"]+)"`)
 	reHeatPump    = regexp.MustCompile(`warmtepomp|heat[- ]?pump|pompe à chaleur`)
+	reTowPrepared = regexp.MustCompile(`(vooruitrusting|voorbereiding|voorbereid)( voor)? trekhaak`)
+	reTowHitch    = regexp.MustCompile(`\btrekhaak`)
 	re360         = regexp.MustCompile(`360\s*°|360[- ]?(cam|graden|view|surround)|(camera|cam|view|zicht)\s*360|surround view|rondomzicht`)
 	reSoH         = regexp.MustCompile(`(?i)\bSoH\s*:?\s*(\d{2,3}(?:[.,]\d+)?)\s*%`)
 	reFAQInclude  = regexp.MustCompile(`(?s)Wat is inbegrepen in de prijs\?.*?<ul>(.*?)</ul>`)
@@ -303,6 +306,14 @@ var (
 )
 
 func boolPtr(b bool) *bool { return &b }
+
+// towHitchFlags tells a real tow hitch apart from the preparation for one
+// ("Vooruitrusting trekhaak"). hay is the lower-case title and feature list.
+func towHitchFlags(hay string) (tow, prepared bool) {
+	prepared = reTowPrepared.MatchString(hay)
+	tow = reTowHitch.MatchString(reTowPrepared.ReplaceAllString(hay, ""))
+	return tow, prepared
+}
 
 var reKWh = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*kWh`)
 
@@ -409,8 +420,13 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 	if reHeatPump.MatchString(hay) {
 		d.HeatPump = boolPtr(true)
 	}
-	if strings.Contains(hay, "trekhaak") || strings.Contains(hay, "aanhangwagen") {
-		d.TowHitch = boolPtr(true)
+	if tow, prepared := towHitchFlags(hay); tow || prepared {
+		if tow {
+			d.TowHitch = boolPtr(true)
+		}
+		if prepared {
+			d.TowHitchPrepared = boolPtr(true)
+		}
 	}
 	if re360.MatchString(hay) {
 		d.Camera360 = boolPtr(true)
