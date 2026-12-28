@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"html"
+	"runtime/debug"
 	"strings"
 	"testing"
 
@@ -113,5 +114,24 @@ func TestDetailTakesPriceFromGridWhenMissing(t *testing.T) {
 	}
 	if d.PriceEUR != 37990 {
 		t.Errorf("price from grid: got %d", d.PriceEUR)
+	}
+}
+
+func TestBuildVersion(t *testing.T) {
+	cases := []struct {
+		set  string
+		info *debug.BuildInfo
+		ok   bool
+		want string
+	}{
+		{"v1.2.3", nil, false, "v1.2.3"}, // set by -ldflags at release
+		{"dev", &debug.BuildInfo{Main: debug.Module{Version: "v1.0.0"}}, true, "v1.0.0"}, // go install ...@v1.0.0
+		{"dev", &debug.BuildInfo{Main: debug.Module{Version: "(devel)"}}, true, "dev"},   // local build
+		{"dev", nil, false, "dev"}, // no build info
+	}
+	for _, c := range cases {
+		if got := buildVersion(c.set, c.info, c.ok); got != c.want {
+			t.Errorf("buildVersion(%q, %v, %v) = %q, want %q", c.set, c.info, c.ok, got, c.want)
+		}
 	}
 }

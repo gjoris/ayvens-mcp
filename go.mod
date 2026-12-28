@@ -1,4 +1,4 @@
-module ayvens-mcp
+module github.com/gjoris/ayvens-mcp
 
 go 1.27.5
 

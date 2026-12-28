@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -21,6 +22,15 @@ var (
 	stdio      mcp.Transport = &mcp.StdioTransport{}
 	serviceFor               = NewService
 )
+
+// buildVersion is the version set by -ldflags, else the module version that
+// "go install ...@vX.Y.Z" records, else "dev".
+func buildVersion(set string, info *debug.BuildInfo, ok bool) string {
+	if set != "dev" || !ok || info.Main.Version == "(devel)" || info.Main.Version == "" {
+		return set
+	}
+	return info.Main.Version
+}
 
 func main() {
 	if err := run(context.Background(), os.Getenv, stdio); err != nil {
@@ -49,7 +59,8 @@ func run(ctx context.Context, getenv func(string) string, t mcp.Transport) error
 }
 
 func newServer(svc *Service) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "ayvens", Version: version}, nil)
+	info, ok := debug.ReadBuildInfo()
+	server := mcp.NewServer(&mcp.Implementation{Name: "ayvens", Version: buildVersion(version, info, ok)}, nil)
 
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "search_cars",

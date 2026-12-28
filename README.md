@@ -34,10 +34,25 @@ itself shows it as plain "Gereserveerd".
 
 ## Install
 
+From a [release](https://github.com/gjoris/ayvens-mcp/releases) (macOS or Linux, arm64 or
+amd64): unpack the archive, put `ayvens-mcp` on your `PATH`, and register it:
+
 ```bash
-go install .
+claude mcp add --scope user ayvens -- /path/to/ayvens-mcp
+```
+
+Or build it with Go:
+
+```bash
+go install github.com/gjoris/ayvens-mcp@latest
 claude mcp add --scope user ayvens -- ~/go/bin/ayvens-mcp
 ```
+
+The repository is private, so `go install` needs `GOPRIVATE=github.com/gjoris/*` and Git
+access to it.
+
+`AYVENS_CACHE_TTL` (e.g. `5m`) overrides the 10-minute cache. An invalid value stops the
+server with an error.
 
 ## Test
 
@@ -84,3 +99,12 @@ smoke test every Monday (or by hand via "Run workflow").
   appears when the gap cannot be gross versus net (specs higher, or more than 15 % lower).
   Implausible maintenance dates such as `01/01/1900` are flagged too.
   Those dates are replaced by `datum onbekend`; km and garage are kept.
+
+## Contributing and releases
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the TDD/BDD workflow, the coverage gate and
+the release procedure.
+
+## License
+
+[MIT](LICENSE)
