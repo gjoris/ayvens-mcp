@@ -93,3 +93,33 @@ func TestFlagPatterns(t *testing.T) {
 		t.Error("false 360 match on range")
 	}
 }
+
+func TestGridValuesInDutch(t *testing.T) {
+	cars := ParseGrid(readFixture(t, "grid.html"))
+	r := cars[0] // Opel Astra Sports Tourer: Station Wagon, Black, Automatic
+	if r.Gearbox != "Automaat" || r.Body != "Stationwagen" || r.Color != "Zwart" {
+		t.Errorf("want Automaat/Stationwagen/Zwart, got %s/%s/%s", r.Gearbox, r.Body, r.Color)
+	}
+	cases := map[string]string{
+		"Automatic": "Automaat", "Manual": "Handgeschakeld",
+		"SUV": "SUV", "Hatchback": "Hatchback", "Station Wagon": "Stationwagen", "Sedan": "Sedan", "MPV": "MPV", "Van": "Bestelwagen",
+		"Black": "Zwart", "Gray": "Grijs", "Grey": "Grijs", "Silver": "Zilver", "Blue": "Blauw", "White": "Wit", "Green": "Groen",
+		"Red": "Rood", "Gold": "Goud", "Brown": "Bruin", "Beige": "Beige", "Onbekend": "Onbekend",
+	}
+	for in, want := range cases {
+		if got := toDutch(in); got != want {
+			t.Errorf("toDutch(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDetailGoldInDutch(t *testing.T) {
+	page := strings.Replace(readFixture(t, "detail_eqa.html"), "\n                                    Zwart\n", "\n                                    Gold\n", 1)
+	d, err := ParseDetail(page, "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Color != "Goud" {
+		t.Errorf("want Goud, got %q", d.Color)
+	}
+}

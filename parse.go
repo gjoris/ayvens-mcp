@@ -76,6 +76,25 @@ var fuelNL = map[string]string{
 	"Hybrid: Diesel/Electric":           "Hybride diesel",
 }
 
+// dutchTerms maps the English values of the grid tracking data (and the few
+// untranslated values on detail pages) to the Dutch terms Ayvens uses on its
+// detail pages, so search_cars and get_car return the same vocabulary.
+var dutchTerms = map[string]string{
+	"Automatic": "Automaat", "Manual": "Handgeschakeld",
+	"Station Wagon": "Stationwagen", "Van": "Bestelwagen", "Convertible": "Cabriolet", "Coupe": "Coupé",
+	"Black": "Zwart", "Gray": "Grijs", "Grey": "Grijs", "Silver": "Zilver", "Blue": "Blauw", "White": "Wit",
+	"Green": "Groen", "Red": "Rood", "Gold": "Goud", "Brown": "Bruin", "Yellow": "Geel", "Orange": "Oranje",
+	"Purple": "Paars", "Other": "Andere",
+}
+
+// toDutch translates a known English value; unknown values pass through unchanged.
+func toDutch(v string) string {
+	if nl, ok := dutchTerms[v]; ok {
+		return nl
+	}
+	return v
+}
+
 func clean(s string) string {
 	s = reTags.ReplaceAllString(s, " ")
 	s = html.UnescapeString(s)
@@ -164,7 +183,7 @@ func parseTile(tile string) (Car, bool) {
 			} else if p.Fuel != "" {
 				c.Fuel = p.Fuel
 			}
-			c.Gearbox, c.Body, c.Color = p.Gearbox, p.Body, p.Color
+			c.Gearbox, c.Body, c.Color = toDutch(p.Gearbox), toDutch(p.Body), toDutch(p.Color)
 			if c.PriceEUR == 0 {
 				c.PriceEUR = int(p.Price + 0.5)
 			}
@@ -271,7 +290,7 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 	d.Fuel = d.Specs["Brandstof"]
 	d.Gearbox = d.Specs["Versnellingsbak"]
 	d.Body = d.Specs["Categorie"]
-	d.Color = d.Specs["Kleur"]
+	d.Color = toDutch(d.Specs["Kleur"])
 	d.Showroom = d.Specs["Te zien in"]
 	d.Plate = d.Specs["Nummerplaat"]
 	d.BatteryKWh = d.Specs["Batterijcapaciteit"]

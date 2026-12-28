@@ -17,7 +17,8 @@ which AutoScout24 does not show.
 - Inventory: `Search-UpdateGrid?cgid=cars&start=N&sz=200` (Salesforce Commerce
   Cloud), fetched page by page until a page comes back short or empty. Each tile is
   parsed from its HTML and from the `data-tracking-productclick` JSON, which holds
-  brand, fuel, km, date and status.
+  brand, fuel, km, date and status. English values for fuel, gearbox, body
+  and color are translated to the Dutch terms of the detail pages.
 - Cache: inventory and detail pages are kept in memory for 10 minutes
   (`AYVENS_CACHE_TTL`, e.g. `5m`).
 - Pages are untrusted data. They are only matched with regexes and never executed.
@@ -45,7 +46,5 @@ The fixtures in `testdata/` are real pages saved on 2026-12-28.
 - Equipment flags are derived from text. `null` means "not mentioned", not "absent".
 - The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
   `feature-section`). If Ayvens changes its templates, the tests fail on new fixtures.
-- Grid values for gearbox, body and color are in English (tracking data), while the
-  detail page uses Dutch.
 - Data quality comes from Ayvens: battery kWh in the title and in the specs can differ,
   and maintenance dates sometimes show `01/01/1900`.
