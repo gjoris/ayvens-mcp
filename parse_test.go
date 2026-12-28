@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -206,5 +207,37 @@ func TestDetailReservedForUCL(t *testing.T) {
 	}
 	if !d.Reserved || d.Available || !d.ReservedForLease || d.Status != statusReservedLease {
 		t.Errorf("UCL detail parsed wrong: reserved=%v available=%v lease=%v status=%q", d.Reserved, d.Available, d.ReservedForLease, d.Status)
+	}
+}
+
+func TestCheckGrid(t *testing.T) {
+	grid := readFixture(t, "grid.html")
+	if err := checkGrid(grid, ParseGrid(grid)); err != nil {
+		t.Errorf("valid grid rejected: %v", err)
+	}
+	empty := "<html><body>" + strings.Repeat(" ", 3000) + "</body></html>" // end of results, ~3.7 kB
+	if err := checkGrid(empty, ParseGrid(empty)); err != nil {
+		t.Errorf("empty end page rejected: %v", err)
+	}
+	broken := strings.Replace(grid, `class="link stretched-link"`, `class="title-link"`, 1)
+	if err := checkGrid(broken, ParseGrid(broken)); !errors.Is(err, ErrStructure) {
+		t.Errorf("dropped tile not detected: %v", err)
+	}
+	// real grid pages are 0.7-1.5 MB; pad the small fixture to a realistic size
+	noTiles := strings.Repeat(strings.ReplaceAll(grid, `<div class="product product-pid" data-pid="`, `<div class="vehicle-card" data-id="`), 50)
+	if err := checkGrid(noTiles, ParseGrid(noTiles)); !errors.Is(err, ErrStructure) {
+		t.Errorf("large page without tiles not detected: %v", err)
+	}
+	noPrice := strings.ReplaceAll(grid, `<span class="value" content=`, `<span class="amount" content=`)
+	noPrice = strings.ReplaceAll(noPrice, `&quot;price&quot;:`, `&quot;amount&quot;:`)
+	if err := checkGrid(noPrice, ParseGrid(noPrice)); !errors.Is(err, ErrStructure) {
+		t.Errorf("missing prices not detected: %v", err)
+	}
+}
+
+func TestParseDetailWithoutSpecs(t *testing.T) {
+	page := strings.ReplaceAll(readFixture(t, "detail_eqa.html"), `<span class="value ml-0">`, `<span class="val">`)
+	if _, err := ParseDetail(page, "u"); !errors.Is(err, ErrStructure) {
+		t.Errorf("want ErrStructure for a detail page without specs, got %v", err)
 	}
 }

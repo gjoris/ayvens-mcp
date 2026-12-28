@@ -44,13 +44,25 @@ go test ./...
 
 The fixtures in `testdata/` are real pages saved on 2026-12-28.
 
+Live smoke test against the current site (needs the network):
+
+```bash
+AYVENS_LIVE=1 go test -run TestLiveSmoke -v ./...
+```
+
+GitHub Actions runs gofmt, vet and the unit tests on every push and PR, and the live
+smoke test every Monday (or by hand via "Run workflow").
+
 ## Limitations
 
 - The showroom is only on the detail page. `search_cars` fills it in for cars whose
   detail page is already cached, or for the first 25 results with `met_showroom=true`.
 - Equipment flags are derived from text. `null` means "not mentioned", not "absent".
 - The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
-  `feature-section`). If Ayvens changes its templates, the tests fail on new fixtures.
+  `feature-section`) and on the tracking JSON. When Ayvens changes its templates, the
+  tools return an error ("page structure changed") instead of empty or partial results:
+  tiles that cannot be parsed, cars without a title or price, a large grid page without
+  tiles, or a detail page without a specs table. The weekly live test catches this too.
 - Data quality comes from Ayvens. `get_car` lists inconsistencies in `data_warnings`
   instead of hiding them. The title usually gives the gross battery capacity
   (`battery_kwh_title`) and the specs the net capacity (`battery_kwh`); a warning only

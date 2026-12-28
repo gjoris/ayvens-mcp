@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
 	"regexp"
@@ -107,6 +108,39 @@ func clean(s string) string {
 func atoiDots(s string) int {
 	n, _ := strconv.Atoi(strings.ReplaceAll(strings.ReplaceAll(s, ".", ""), " ", ""))
 	return n
+}
+
+// ErrStructure means a page no longer looks like the Ayvens templates the
+// parser was written for: the parser needs updating.
+var ErrStructure = errors.New("ayvens page structure changed, the parser needs updating")
+
+// emptyPageMax is the size above which a grid page without tiles is suspicious.
+// The page after the last result is about 3.7 kB.
+const emptyPageMax = 20 << 10
+
+// checkGrid verifies that a grid page was parsed completely: every tile became
+// a car with an id, url, title and price, and a large page has tiles at all.
+func checkGrid(page string, cars []Car) error {
+	tiles := len(reTileSplit.FindAllStringIndex(page, -1))
+	if tiles == 0 {
+		if len(page) > emptyPageMax {
+			return fmt.Errorf("%w: grid page of %d bytes has no vehicle tiles", ErrStructure, len(page))
+		}
+		return nil
+	}
+	if len(cars) < tiles {
+		return fmt.Errorf("%w: %d of %d tiles could not be parsed (no id or link)", ErrStructure, tiles-len(cars), tiles)
+	}
+	missing := 0
+	for _, c := range cars {
+		if c.Title == "" || c.PriceEUR == 0 {
+			missing++
+		}
+	}
+	if missing > 0 {
+		return fmt.Errorf("%w: %d of %d cars have no title or price", ErrStructure, missing, len(cars))
+	}
+	return nil
 }
 
 // ParseGrid parses a Search-UpdateGrid HTML fragment into cars.
@@ -341,6 +375,9 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 		if k != "" && v != "" {
 			d.Specs[k] = v
 		}
+	}
+	if len(d.Specs) == 0 {
+		return nil, fmt.Errorf("%w: detail page of %s has no specs table", ErrStructure, d.ID)
 	}
 	d.FirstReg = d.Specs["Datum eerste registratie"]
 	if x := reDateDMY.FindStringSubmatch(d.FirstReg); x != nil {

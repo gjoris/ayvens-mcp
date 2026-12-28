@@ -87,6 +87,9 @@ func (s *Service) All(ctx context.Context) ([]Car, time.Time, error) {
 			return nil, time.Time{}, err
 		}
 		cars := ParseGrid(page)
+		if err := checkGrid(page, cars); err != nil {
+			return nil, time.Time{}, err
+		}
 		if len(cars) == 0 {
 			break
 		}
@@ -101,7 +104,7 @@ func (s *Service) All(ctx context.Context) ([]Car, time.Time, error) {
 		}
 	}
 	if len(all) == 0 {
-		return nil, time.Time{}, errors.New("ayvens: grid returned no cars (site down or page structure changed)")
+		return nil, time.Time{}, fmt.Errorf("%w: the first grid page returned no cars", ErrStructure)
 	}
 	s.grid, s.gridAt = all, time.Now()
 	return all, s.gridAt, nil
