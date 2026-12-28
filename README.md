@@ -1,0 +1,51 @@
+# ayvens-mcp
+
+Read-only MCP server (stdio) for the Belgian used-car stock of Ayvens
+(<https://usedcars.ayvens.com/nl-be>). Its main purpose is to show the
+**reservation status** (Beschikbaar / Gereserveerd / Binnenkort beschikbaar),
+which AutoScout24 does not show.
+
+## Tools
+
+| Tool | What it does |
+|------|--------------|
+| `search_cars` | Filters the full inventory. Filters: `merk`, `model`, `zoekterm`, `brandstof` (Dutch, e.g. `Elektrisch`), `prijs_min`/`prijs_max`, `bouwjaar_min`, `inschrijving_vanaf`/`inschrijving_tot` (YYYY-MM), `km_max`, `alleen_vrij`, `sorteer` (price/mileage/year), `limit`, `met_showroom`. Returns id, url, title, version, price, km, first registration, fuel, status, `reserved`/`available`, and the showroom when it is known. |
+| `get_car` | Detail page by id (`390138` or `390138-mercedes-benz-eqa`) or URL: status, price, showroom ("Te zien in"), all specs, full equipment list, `heat_pump`/`tow_hitch`/`camera_360` flags, SoH, WLTP range, battery, warranty, what the price includes, and maintenance history. |
+
+## How it works
+
+- Inventory: `Search-UpdateGrid?cgid=cars&start=N&sz=200` (Salesforce Commerce
+  Cloud), fetched page by page until a page comes back short or empty. Each tile is
+  parsed from its HTML and from the `data-tracking-productclick` JSON, which holds
+  brand, fuel, km, date and status.
+- Cache: inventory and detail pages are kept in memory for 10 minutes
+  (`AYVENS_CACHE_TTL`, e.g. `5m`).
+- Pages are untrusted data. They are only matched with regexes and never executed.
+- Uses a plain desktop User-Agent and sends no personal data.
+
+## Install
+
+```bash
+go install .
+claude mcp add --scope user ayvens -- ~/go/bin/ayvens-mcp
+```
+
+## Test
+
+```bash
+go test ./...
+```
+
+The fixtures in `testdata/` are real pages saved on 2026-12-28.
+
+## Limitations
+
+- The showroom is only on the detail page. `search_cars` fills it in for cars whose
+  detail page is already cached, or for the first 25 results with `met_showroom=true`.
+- Equipment flags are derived from text. `null` means "not mentioned", not "absent".
+- The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
+  `feature-section`). If Ayvens changes its templates, the tests fail on new fixtures.
+- Grid values for gearbox, body and color are in English (tracking data), while the
+  detail page uses Dutch.
+- Data quality comes from Ayvens: battery kWh in the title and in the specs can differ,
+  and maintenance dates sometimes show `01/01/1900`.
