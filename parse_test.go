@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func readFixture(t *testing.T, name string) string {
@@ -121,5 +122,69 @@ func TestDetailGoldInDutch(t *testing.T) {
 	}
 	if d.Color != "Goud" {
 		t.Errorf("want Goud, got %q", d.Color)
+	}
+}
+
+func TestDetailInconsistentSourceData(t *testing.T) {
+	d, err := ParseDetail(readFixture(t, "detail_ev3.html"), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Maintenance) != 2 {
+		t.Fatalf("want 2 maintenance entries, got %q", d.Maintenance)
+	}
+	if !strings.HasPrefix(d.Maintenance[0], "12/05/2026") {
+		t.Errorf("valid date changed: %q", d.Maintenance[0])
+	}
+	if strings.Contains(d.Maintenance[1], "1900") || !strings.HasPrefix(d.Maintenance[1], "datum onbekend") {
+		t.Errorf("invalid date not replaced: %q", d.Maintenance[1])
+	}
+	// 81 kWh in the title vs 78 kWh in the specs is gross vs net: no warning, both exposed.
+	if d.BatteryKWhTitle != "81 kWh" || d.BatteryKWh != "78 kWh" {
+		t.Errorf("battery values wrong: title %q, specs %q", d.BatteryKWhTitle, d.BatteryKWh)
+	}
+	if len(d.DataWarnings) != 1 || !strings.Contains(d.DataWarnings[0], "01/01/1900") {
+		t.Errorf("data warnings wrong: %q", d.DataWarnings)
+	}
+}
+
+func TestDetailConsistentDataHasNoWarnings(t *testing.T) {
+	d, err := ParseDetail(readFixture(t, "detail_eqa.html"), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.DataWarnings) != 0 {
+		t.Errorf("want no warnings, got %q", d.DataWarnings)
+	}
+}
+
+func TestKWhMismatch(t *testing.T) {
+	cases := []struct {
+		title, spec string
+		warn        bool
+	}{
+		{"81 kWh Business", "78 kWh", false}, // gross vs net (Kia EV3)
+		{"62 kWh Pro", "58 kWh", false},      // gross vs net (VW ID.3)
+		{"54 kWh SE", "49 kWh", false},       // gross vs net (MINI), 9 %
+		{"44 kWh Advance", "45 kWh", true},   // specs higher than title: cannot be net
+		{"77 kWh GT", "58 kWh", true},        // 25 % lower: more than gross vs net
+		{"66,5 kWh Pro", "66.5 kWh", false},
+		{"IV 80 LEDER", "77 kWh", false}, // no kWh in title: nothing to compare
+		{"62 kWh Pro", "", false},
+		{"75 kWh Long Range", "75 kWh", false},
+	}
+	for _, c := range cases {
+		if got := kwhMismatch(c.title, c.spec) != ""; got != c.warn {
+			t.Errorf("kwhMismatch(%q, %q) warn=%v, want %v", c.title, c.spec, got, c.warn)
+		}
+	}
+}
+
+func TestValidMaintenanceDate(t *testing.T) {
+	now := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	for s, want := range map[string]bool{"12/05/2026": true, "01/01/1900": false, "31/12/1989": false, "01/01/2027": false, "29/02/2024": true, "31/02/2024": false} {
+		if got := validMaintenanceDate(s, now); got != want {
+			t.Errorf("validMaintenanceDate(%q) = %v, want %v", s, got, want)
+		}
 	}
 }

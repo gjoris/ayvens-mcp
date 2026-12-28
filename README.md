@@ -46,5 +46,9 @@ The fixtures in `testdata/` are real pages saved on 2026-12-28.
 - Equipment flags are derived from text. `null` means "not mentioned", not "absent".
 - The parsers depend on CSS classes (`product-availability-status`, `detail-container`,
   `feature-section`). If Ayvens changes its templates, the tests fail on new fixtures.
-- Data quality comes from Ayvens: battery kWh in the title and in the specs can differ,
-  and maintenance dates sometimes show `01/01/1900`.
+- Data quality comes from Ayvens. `get_car` lists inconsistencies in `data_warnings`
+  instead of hiding them. The title usually gives the gross battery capacity
+  (`battery_kwh_title`) and the specs the net capacity (`battery_kwh`); a warning only
+  appears when the gap cannot be gross versus net (specs higher, or more than 15 % lower).
+  Implausible maintenance dates such as `01/01/1900` are flagged too.
+  Those dates are replaced by `datum onbekend`; km and garage are kept.

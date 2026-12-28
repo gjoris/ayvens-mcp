@@ -220,18 +220,20 @@ func parseTile(tile string) (Car, bool) {
 // CarDetail is the parsed detail page of one vehicle.
 type CarDetail struct {
 	Car
-	Specs         map[string]string `json:"specs"`
-	Features      []string          `json:"features"`
-	HeatPump      *bool             `json:"heat_pump"`   // nil = not mentioned
-	TowHitch      *bool             `json:"tow_hitch"`   // nil = not mentioned
-	Camera360     *bool             `json:"camera_360"`  // nil = not mentioned
-	SoHPercent    *float64          `json:"soh_percent"` // battery state of health, if published
-	BatteryKWh    string            `json:"battery_kwh,omitempty"`
-	RangeWLTPKM   string            `json:"range_wltp_km,omitempty"`
-	Warranty      string            `json:"warranty,omitempty"`
-	PriceIncludes []string          `json:"price_includes,omitempty"`
-	Maintenance   []string          `json:"maintenance_history,omitempty"`
-	Plate         string            `json:"license_plate,omitempty"`
+	Specs           map[string]string `json:"specs"`
+	Features        []string          `json:"features"`
+	HeatPump        *bool             `json:"heat_pump"`                   // nil = not mentioned
+	TowHitch        *bool             `json:"tow_hitch"`                   // nil = not mentioned
+	Camera360       *bool             `json:"camera_360"`                  // nil = not mentioned
+	SoHPercent      *float64          `json:"soh_percent"`                 // battery state of health, if published
+	BatteryKWh      string            `json:"battery_kwh,omitempty"`       // from the specs; usually net (usable) capacity
+	BatteryKWhTitle string            `json:"battery_kwh_title,omitempty"` // from the title; usually gross capacity
+	RangeWLTPKM     string            `json:"range_wltp_km,omitempty"`
+	Warranty        string            `json:"warranty,omitempty"`
+	PriceIncludes   []string          `json:"price_includes,omitempty"`
+	Maintenance     []string          `json:"maintenance_history,omitempty"`
+	Plate           string            `json:"license_plate,omitempty"`
+	DataWarnings    []string          `json:"data_warnings,omitempty"` // inconsistencies in Ayvens' own data
 }
 
 var (
@@ -250,6 +252,48 @@ var (
 )
 
 func boolPtr(b bool) *bool { return &b }
+
+var reKWh = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)\s*kWh`)
+
+func parseKWh(s string) (float64, string, bool) {
+	m := reKWh.FindStringSubmatch(s)
+	if m == nil {
+		return 0, "", false
+	}
+	f, err := strconv.ParseFloat(strings.ReplaceAll(m[1], ",", "."), 64)
+	return f, m[1], err == nil
+}
+
+// maxGrossNetGap is the largest relative gap between the kWh in the title and
+// in the specs that is still explained by gross vs net capacity. Live data
+// (2026-12) shows 2-10 %, e.g. VW ID.3 62/58, MINI SE 54/49, Polestar 2 78/75.
+const maxGrossNetGap = 0.15
+
+// kwhMismatch returns a warning when the kWh in the title and in the specs
+// cannot both be right: the title usually gives the gross capacity and the
+// specs the net capacity, so specs higher than the title, or more than
+// maxGrossNetGap lower, is inconsistent. Returns "" otherwise.
+func kwhMismatch(title, spec string) string {
+	t, ts, ok1 := parseKWh(title)
+	s, ss, ok2 := parseKWh(spec)
+	if !ok1 || !ok2 || t <= 0 {
+		return ""
+	}
+	if s <= t && (t-s)/t <= maxGrossNetGap {
+		return ""
+	}
+	return fmt.Sprintf("batterijcapaciteit: titel vermeldt %s kWh, specificaties %s kWh (niet te verklaren als bruto/netto)", ts, ss)
+}
+
+// validMaintenanceDate reports whether a DD/MM/YYYY maintenance date is
+// plausible: a real calendar date from 1990 up to and including today.
+func validMaintenanceDate(s string, now time.Time) bool {
+	t, err := time.Parse("02/01/2006", s)
+	if err != nil {
+		return false
+	}
+	return t.Year() >= 1990 && !t.After(now)
+}
 
 // ParseDetail parses a vehicle detail page. pageURL is used when the page has no canonical link.
 func ParseDetail(page, pageURL string) (*CarDetail, error) {
@@ -348,6 +392,19 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 		}
 		if len(cur) > 0 {
 			d.Maintenance = append(d.Maintenance, strings.Join(cur, " · "))
+		}
+	}
+	if _, v, ok := parseKWh(d.Version); ok {
+		d.BatteryKWhTitle = v + " kWh"
+	}
+	if w := kwhMismatch(d.Version, d.BatteryKWh); w != "" {
+		d.DataWarnings = append(d.DataWarnings, w)
+	}
+	now := time.Now()
+	for i, e := range d.Maintenance {
+		if len(e) >= 10 && reDateDMY.MatchString(e[:10]) && !validMaintenanceDate(e[:10], now) {
+			d.DataWarnings = append(d.DataWarnings, fmt.Sprintf("onderhoud: ongeldige datum %s vervangen door 'datum onbekend'", e[:10]))
+			d.Maintenance[i] = "datum onbekend" + e[10:]
 		}
 	}
 	return d, nil

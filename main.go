@@ -54,7 +54,8 @@ func newServer(svc *Service) *mcp.Server {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "get_car",
 		Description: "Get the Ayvens detail page of one car: current reservation status, price, showroom (Te zien in), all specs, full equipment list, " +
-			"derived flags heat_pump / tow_hitch / camera_360 (null = not mentioned, not proof of absence), battery SoH if published, WLTP range, warranty and maintenance history.",
+			"derived flags heat_pump / tow_hitch / camera_360 (null = not mentioned, not proof of absence), battery SoH if published, WLTP range, warranty and maintenance history. " +
+			"data_warnings lists inconsistencies in Ayvens' own data (title kWh vs. specs beyond gross/net, invalid maintenance dates). battery_kwh_title is usually gross, battery_kwh (specs) usually net.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in carIn) (*mcp.CallToolResult, *CarDetail, error) {
 		res, err := svc.Detail(ctx, in.Car)
 		if err != nil {
