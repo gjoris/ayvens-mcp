@@ -1,5 +1,11 @@
 # ayvens-mcp
 
+[![ci](https://github.com/gjoris/ayvens-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gjoris/ayvens-mcp/actions/workflows/ci.yml?query=branch%3Amain)
+[![release](https://img.shields.io/github/v/release/gjoris/ayvens-mcp)](https://github.com/gjoris/ayvens-mcp/releases/latest)
+[![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)](https://github.com/gjoris/ayvens-mcp/blob/main/scripts/coverage.sh)
+[![go](https://img.shields.io/github/go-mod/go-version/gjoris/ayvens-mcp)](https://github.com/gjoris/ayvens-mcp/blob/main/go.mod)
+[![license](https://img.shields.io/github/license/gjoris/ayvens-mcp)](https://github.com/gjoris/ayvens-mcp/blob/main/LICENSE)
+
 Read-only MCP server (stdio) for the Belgian used-car stock of Ayvens
 (<https://usedcars.ayvens.com/nl-be>). Its main purpose is to show the
 **reservation status** (Beschikbaar / Gereserveerd / Binnenkort beschikbaar),
