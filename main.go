@@ -39,6 +39,7 @@ func newServer(svc *Service) *mcp.Server {
 		Name: "search_cars",
 		Description: "Search the full Belgian used-car stock of Ayvens (usedcars.ayvens.com/nl-be). " +
 			"Shows the reservation status that AutoScout24 does not show: status Beschikbaar / Gereserveerd / Binnenkort beschikbaar, with reserved=true/available=true flags. " +
+			"Status 'Gereserveerd voor Re-lease' (reserved_for_lease=true) is Ayvens' 'Reserved for UCL': reserved for a used-car lease customer rather than a buyer; the site itself just shows 'Gereserveerd'. " +
 			"All filters optional; inventory is cached for 10 minutes. Showroom is only known after a detail page was loaded (set met_showroom=true to fetch it).",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in SearchParams) (*mcp.CallToolResult, *SearchResult, error) {
 		res, err := svc.Search(ctx, in)

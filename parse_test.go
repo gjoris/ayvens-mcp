@@ -18,11 +18,11 @@ func readFixture(t *testing.T, name string) string {
 
 func TestParseGrid(t *testing.T) {
 	cars := ParseGrid(readFixture(t, "grid.html"))
-	if len(cars) != 3 {
-		t.Fatalf("want 3 cars, got %d", len(cars))
+	if len(cars) != 4 {
+		t.Fatalf("want 4 cars, got %d", len(cars))
 	}
 	r, a, cs := cars[0], cars[1], cars[2]
-	if !r.Reserved || r.Available || r.Status != "Gereserveerd" {
+	if !r.Reserved || r.Available || r.ReservedForLease || r.Status != "Gereserveerd" {
 		t.Errorf("reserved tile parsed wrong: %+v", r)
 	}
 	if r.ID != "94d160e5-be-opel-astrasportstourer" || r.PriceEUR != 12490 || r.MileageKM != 48794 ||
@@ -186,5 +186,25 @@ func TestValidMaintenanceDate(t *testing.T) {
 		if got := validMaintenanceDate(s, now); got != want {
 			t.Errorf("validMaintenanceDate(%q) = %v, want %v", s, got, want)
 		}
+	}
+}
+
+func TestGridReservedForUCL(t *testing.T) {
+	u := ParseGrid(readFixture(t, "grid.html"))[3]
+	if u.ID != "390240-tesla-modely" || u.StatusCode != "reservedforucl" {
+		t.Fatalf("wrong tile: %s %s", u.ID, u.StatusCode)
+	}
+	if !u.Reserved || u.Available || !u.ReservedForLease || u.Status != statusReservedLease {
+		t.Errorf("UCL tile parsed wrong: reserved=%v available=%v lease=%v status=%q", u.Reserved, u.Available, u.ReservedForLease, u.Status)
+	}
+}
+
+func TestDetailReservedForUCL(t *testing.T) {
+	d, err := ParseDetail(readFixture(t, "detail_ucl.html"), "u")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.Reserved || d.Available || !d.ReservedForLease || d.Status != statusReservedLease {
+		t.Errorf("UCL detail parsed wrong: reserved=%v available=%v lease=%v status=%q", d.Reserved, d.Available, d.ReservedForLease, d.Status)
 	}
 }

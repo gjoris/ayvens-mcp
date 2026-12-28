@@ -12,6 +12,11 @@ which AutoScout24 does not show.
 | `search_cars` | Filters the full inventory. Filters: `merk`, `model`, `zoekterm`, `brandstof` (Dutch, e.g. `Elektrisch`), `prijs_min`/`prijs_max`, `bouwjaar_min`, `inschrijving_vanaf`/`inschrijving_tot` (YYYY-MM), `km_max`, `alleen_vrij`, `sorteer` (price/mileage/year), `limit`, `met_showroom`. Returns id, url, title, version, price, km, first registration, fuel, status, `reserved`/`available`, and the showroom when it is known. |
 | `get_car` | Detail page by id (`390138` or `390138-mercedes-benz-eqa`) or URL: status, price, showroom ("Te zien in"), all specs, full equipment list, `heat_pump`/`tow_hitch`/`camera_360` flags, SoH, WLTP range, battery, warranty, what the price includes, and maintenance history. |
 
+Status `Gereserveerd voor Re-lease` (`reserved_for_lease: true`) is Ayvens' internal
+status "Reserved for UCL": UCL is Used Car Lease, sold in Belgium as Re-lease for
+professionals. The car is reserved for a lease customer rather than a buyer, so it cannot be bought now. The site
+itself shows it as plain "Gereserveerd".
+
 ## How it works
 
 - Inventory: `Search-UpdateGrid?cgid=cars&start=N&sz=200` (Salesforce Commerce

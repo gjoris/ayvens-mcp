@@ -30,8 +30,11 @@ type Car struct {
 	StatusCode  string `json:"status_code"`
 	Reserved    bool   `json:"reserved"`
 	Available   bool   `json:"available"`
-	Showroom    string `json:"showroom,omitempty"`
-	ImageURL    string `json:"image_url,omitempty"`
+	// ReservedForLease: status "Reserved for UCL" (Used Car Lease, sold in Belgium as
+	// Re-lease for professionals). The site shows it as plain "Gereserveerd".
+	ReservedForLease bool   `json:"reserved_for_lease"`
+	Showroom         string `json:"showroom,omitempty"`
+	ImageURL         string `json:"image_url,omitempty"`
 }
 
 const baseURL = "https://usedcars.ayvens.com"
@@ -210,11 +213,24 @@ func parseTile(tile string) (Car, bool) {
 		c.StatusCode = "available"
 	}
 	if c.Status == "" {
-		c.Status = map[string]string{"available": "Beschikbaar", "reserved": "Gereserveerd", "comingsoon": "Binnenkort beschikbaar", "reservedforucl": "Gereserveerd"}[c.StatusCode]
+		c.Status = map[string]string{"available": "Beschikbaar", "reserved": "Gereserveerd", "comingsoon": "Binnenkort beschikbaar"}[c.StatusCode]
 	}
+	c.applyStatusFlags()
+	return c, true
+}
+
+// statusReservedLease is the status shown for "Reserved for UCL" cars, so they
+// can be told apart from cars reserved by a buyer.
+const statusReservedLease = "Gereserveerd voor Re-lease"
+
+// applyStatusFlags derives the boolean flags from StatusCode.
+func (c *Car) applyStatusFlags() {
 	c.Reserved = strings.HasPrefix(c.StatusCode, "reserved")
 	c.Available = c.StatusCode == "available"
-	return c, true
+	c.ReservedForLease = c.StatusCode == "reservedforucl"
+	if c.ReservedForLease {
+		c.Status = statusReservedLease
+	}
 }
 
 // CarDetail is the parsed detail page of one vehicle.
@@ -316,8 +332,7 @@ func ParseDetail(page, pageURL string) (*CarDetail, error) {
 	if s := reStatus.FindStringSubmatch(page); s != nil {
 		d.StatusCode, d.Status = s[1], clean(s[2])
 	}
-	d.Reserved = strings.HasPrefix(d.StatusCode, "reserved")
-	d.Available = d.StatusCode == "available"
+	d.applyStatusFlags()
 	if p := reDetailPrice.FindStringSubmatch(page); p != nil {
 		d.PriceEUR = atoiDots(p[1])
 	}
